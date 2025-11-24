@@ -1,0 +1,30 @@
+rules_version='2'
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Proposals collection: Allow anyone to read, but deny all client-side writes.
+    match /proposals/{proposalId} {
+      allow get, list: if true;
+      allow write: if false;
+
+      // Votes sub-collection: Allow anyone to read a specific vote, but deny listing and all client-side writes.
+      // This prevents clients from downloading all votes for a proposal at once.
+      match /votes/{voteId} {
+        allow get: if true;
+        allow list, write: if false;
+      }
+
+      // Tally sub-collection: Allow anyone to read the tally, but deny all client-side writes.
+      match /tally/{tallyId} {
+        allow get: if true;
+        allow list, write: if false;
+      }
+
+      // Audit trail sub-collection: Allow anyone to read and list, but deny all client-side writes.
+      match /audit_trail/{auditId} {
+        allow read: if true; // 'read' includes 'get' and 'list'
+        allow write: if false;
+      }
+    }
+  }
+}
