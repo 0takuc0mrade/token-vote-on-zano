@@ -22,7 +22,7 @@ export const VoteBooth = ({
   proposalCategory = 'General',
   proposalDescription,
 }: VoteBoothProps) => {
-  const { address, mvtBalance, connect } = useZanoAuth(); // Swap to useZanoAuth
+  const { address, zanoBalance, connect } = useZanoAuth(); // Swap to useZanoAuth
   const [status, setStatus] = useState<
     'idle' | 'loading' | 'signing' | 'uploading' | 'success'
   >('idle');
@@ -59,13 +59,34 @@ export const VoteBooth = ({
       setStatus('signing');
       // In a real app, you'd use window.zano.request.
       // For now, we simulate it or use the real call if the extension is ready.
-      // const { sig, pkey } = await window.zano.request('REQUEST_MESSAGE_SIGN', { message });
+      if (!window.zano) {
+        throw new Error('Zano wallet is not available');
+      }
+      const signResult = await window.zano.request('REQUEST_MESSAGE_SIGN', {
+        message,
+      });
+      console.log('Vote Signature Result:', signResult);
+
+      // FIX: Handle nested result objects safely
+      const sig =
+        signResult?.result?.sig ||
+        signResult?.sig ||
+        signResult?.data?.result?.sig;
+      const pkey =
+        signResult?.result?.pkey ||
+        signResult?.pkey ||
+        signResult?.data?.result?.pkey;
+
+      if (!sig || !pkey) {
+        console.error('Signature structure mismatch:', signResult);
+        throw new Error('Failed to capture signature from wallet');
+      }
 
       // --- TEMPORARY MOCK FOR TESTING WITHOUT TOKENS ---
       // (Replace this block with the commented line above when you have tokens)
-      await new Promise((r) => setTimeout(r, 1000)); // Fake delay
-      const sig = 'mock-real-signature-' + Date.now();
-      const pkey = 'mock-real-pkey';
+      // await new Promise((r) => setTimeout(r, 1000)); // Fake delay
+      // const sig = 'mock-real-signature-' + Date.now();
+      // const pkey = 'mock-real-pkey';
       // ------------------------------------------------
 
       // 3. Upload Proof to IPFS
@@ -115,7 +136,7 @@ export const VoteBooth = ({
   // I will provide the full file below to avoid confusion.
 
   const isVotingClosed = proposalStatus !== 'active';
-  const hasNoTokens = mvtBalance <= 0;
+  //const hasNoTokens = zanoBalance <= 0;
 
   if (isVotingClosed) {
     return (
@@ -155,18 +176,18 @@ export const VoteBooth = ({
     );
   }
 
-  if (hasNoTokens) {
-    return (
-      <div className="glass-card p-8 rounded-2xl border border-destructive/20 bg-destructive/5 text-center">
-        <h3 className="text-xl font-semibold text-destructive-foreground">
-          Insufficient Balance
-        </h3>
-        <p className="text-sm text-muted-foreground mt-2">
-          You need MVT tokens to vote on this proposal.
-        </p>
-      </div>
-    );
-  }
+  // if (hasNoTokens) {
+  //   return (
+  //     <div className="glass-card p-8 rounded-2xl border border-destructive/20 bg-destructive/5 text-center">
+  //       <h3 className="text-xl font-semibold text-destructive-foreground">
+  //         Insufficient Balance
+  //       </h3>
+  //       <p className="text-sm text-muted-foreground mt-2">
+  //         You need Zano tokens to vote on this proposal.
+  //       </p>
+  //     </div>
+  //   );
+  // }
 
   if (status === 'success') {
     return (

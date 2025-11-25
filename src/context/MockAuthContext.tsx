@@ -15,7 +15,7 @@ declare global {
 
 interface ZanoAuthContextType {
   address: string | null;
-  mvtBalance: number;
+  zanoBalance: number; // Changed from mvtBalance to zanoBalance
   connect: () => Promise<void>;
   isLoading: boolean;
   error: string | null;
@@ -26,7 +26,9 @@ const ZanoAuthContext = createContext<ZanoAuthContextType | undefined>(
   undefined,
 );
 
-const MVT_ASSET_ID = import.meta.env.VITE_ZANO_ASSET_ID;
+// FIX: Switch to Native Zano Asset ID
+const ZANO_NATIVE_ASSET_ID =
+  'd6329b5b1f7c0805b5c345f4957554002a2f557513585253574241684805796b';
 
 // Backend URL
 const BACKEND_URL = 'http://127.0.0.1:5001/token-vote-6489b/us-central1/auth';
@@ -35,7 +37,7 @@ export const ZanoAuthProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const [address, setAddress] = useState<string | null>(null);
-  const [mvtBalance, setMvtBalance] = useState<number>(0);
+  const [zanoBalance, setZanoBalance] = useState<number>(0); // Renamed state
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,12 +59,19 @@ export const ZanoAuthProvider: React.FC<{ children: ReactNode }> = ({
       const wallet: Wallet = await zanoWalletInstance.getWallet();
       if (wallet) {
         setAddress(wallet.address);
-        const mvt = wallet.assets.find(
-          (asset) => asset.assetId === MVT_ASSET_ID,
+
+        // FIX: Search for Native Asset
+        const nativeAsset = wallet.assets.find(
+          (asset) => asset.assetId === ZANO_NATIVE_ASSET_ID,
         );
-        const decimals = 100000000;
-        const rawBalance = mvt ? Number(mvt.unlockedBalance) : 0;
-        setMvtBalance(rawBalance / decimals);
+
+        // FIX: Zano Native usually has 12 decimals
+        const decimals = 1000000000000;
+        const rawBalance = nativeAsset
+          ? Number(nativeAsset.unlockedBalance)
+          : 0;
+
+        setZanoBalance(rawBalance / decimals);
         return wallet;
       }
     } catch (err: any) {
@@ -110,9 +119,7 @@ export const ZanoAuthProvider: React.FC<{ children: ReactNode }> = ({
         signResult?.sig ||
         signResult?.signature;
 
-      // 3. EXTRACT PUBLIC KEY (THE FIX)
-      // The RPC needs the Hex Public Key, NOT the Wallet Address.
-      // The extension returns this key in the same object as the signature.
+      // 3. EXTRACT PUBLIC KEY
       const publicKey =
         signResult?.data?.result?.pkey ||
         signResult?.result?.pkey ||
@@ -131,9 +138,7 @@ export const ZanoAuthProvider: React.FC<{ children: ReactNode }> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          // SEND THE HEX PUBLIC KEY AS 'pkey'
           pkey: publicKey,
-          // SEND THE WALLET ADDRESS AS 'address' (for User ID creation)
           address: wallet.address,
           sig: signature,
           message: message,
@@ -163,7 +168,14 @@ export const ZanoAuthProvider: React.FC<{ children: ReactNode }> = ({
     init();
   }, [zanoWalletInstance]);
 
-  const value = { address, mvtBalance, connect, isLoading, error, signMessage };
+  const value = {
+    address,
+    zanoBalance,
+    connect,
+    isLoading,
+    error,
+    signMessage,
+  };
 
   return (
     <ZanoAuthContext.Provider value={value}>

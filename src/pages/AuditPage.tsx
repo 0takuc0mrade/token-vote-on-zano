@@ -23,7 +23,8 @@ import { Badge } from '../components/ui/badge';
 interface AuditEntry {
   id: string;
   cid: string;
-  timestamp: Timestamp;
+  // FIX: Allow both Timestamp (old data) and string (new data)
+  timestamp: Timestamp | string;
 }
 
 const AuditPage = () => {
@@ -53,6 +54,28 @@ const AuditPage = () => {
     };
     fetchAuditTrail();
   }, [proposalId]);
+
+  // FIX: Helper function to safely format timestamp regardless of type
+  const formatTimestamp = (ts: AuditEntry['timestamp']) => {
+    if (!ts) return 'Unknown Date';
+
+    // If it's a string (ISO format from new backend code)
+    if (typeof ts === 'string') {
+      return new Date(ts).toLocaleString();
+    }
+
+    // If it's a Firestore Timestamp (has toDate method)
+    if (typeof ts.toDate === 'function') {
+      return ts.toDate().toLocaleString();
+    }
+
+    // Fallback for plain objects (seconds/nanoseconds)
+    if ((ts as any).seconds) {
+      return new Date((ts as any).seconds * 1000).toLocaleString();
+    }
+
+    return 'Invalid Date';
+  };
 
   if (loading) {
     return (
@@ -117,7 +140,8 @@ const AuditPage = () => {
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <Clock className="w-3 h-3" />
                         <span>
-                          {entry.timestamp?.toDate().toLocaleString()}
+                          {/* FIX: Use helper function instead of direct .toDate() */}
+                          {formatTimestamp(entry.timestamp)}
                         </span>
                       </div>
                     </div>
